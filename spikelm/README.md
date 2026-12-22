@@ -106,4 +106,6 @@ python finetune.py \
 
 `HF_ENDPOINT=https://hf-mirror.com` is optional, but useful when GLUE datasets or metrics need to be downloaded through the Hugging Face mirror.
 
+By default, `finetune.py` uses `gamma=1.5` for `mrpc` and `stsb`, and `gamma=2.0` for all other GLUE tasks. Pass `--gamma <value>` to override it explicitly.
+
 Keep the trailing slash in `--output_dir`. The script writes the best checkpoint to `args.output_dir + best/`, so `./res/cola/binary/` produces `./res/cola/binary/best/`.

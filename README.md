@@ -215,7 +215,7 @@ loss.backward()
 optimizer.step()
 ```
 
-The example shows the optimizer interface; tune `lr`, `gamma`, and weight decay for your task. `gamma` controls the target update-noise level. The released GLUE implementation defaults to `gamma=2.0`, while CIFAR10-DVS and the ADE20K AdaS config use `gamma=1.0`.
+The example shows the optimizer interface; tune `lr`, `gamma`, and weight decay for your task. `gamma` controls the target update-noise level. The released GLUE implementation defaults to `gamma=2.0` (`gamma=1.5` for MRPC and STS-B), while CIFAR10-DVS and the ADE20K AdaS config use `gamma=1.0`.
 
 | Integration | Implementation |
 | :--- | :--- |

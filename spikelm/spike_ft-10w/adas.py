@@ -10,6 +10,7 @@ class AdaS(Optimizer):
     Args:
         params: 待优化参数
         lr: 学习率
+        gamma: 目标更新噪声水平系数
         betas: Adam 的 beta 参数
         eps: 数值稳定性参数
         weight_decay: 权重衰减系数
@@ -97,20 +98,23 @@ class AdaS(Optimizer):
                 denom = (exp_avg_sq.sqrt() / math.sqrt(bias_correction2)).add_(group["eps"])
                 step_size = group["lr"] / bias_correction1
 
-                # 计算最终的更新步长：alpha * adam_方向 + (1-alpha) * sgd_方向
-                # SGD 方向就是原始梯度
+                # 计算最终的更新步长：alpha * adam_方向 + (1-alpha) * 动量方向
+                # 动量方向使用一阶动量 exp_avg
                 
                 # 计算alpha
                 gamma = group["gamma"]
-                alpha = (torch.norm(exp_avg)**2 + 2 * gamma / step_size) ** 0.5 / torch.norm(exp_avg/denom - exp_avg)
-                alpha = torch.clip(alpha, min=0.0, max=1.0)
+                if step_size == 0:
+                    alpha = 1.0
+                else:
+                    alpha = (torch.norm(exp_avg)**2 + 2 * gamma / step_size) ** 0.5 / torch.norm(exp_avg/denom - exp_avg)
+                    alpha = torch.clip(alpha, min=0.0, max=1.0)
                 
                 p.data.addcdiv_(
                     exp_avg, 
                     denom, 
                     value=-step_size * alpha
                 ).add_(
-                    grad, 
+                    exp_avg, 
                     alpha=-step_size * (1 - alpha)
                 )
 

@@ -72,6 +72,12 @@ task_to_keys = {
     "wnli": ("sentence1", "sentence2"),
 }
 
+task_to_default_gamma = {
+    "mrpc": 1.5,
+    "stsb": 1.5,
+}
+DEFAULT_GAMMA = 2.0
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Finetune a transformers model on a text classification task")
@@ -132,6 +138,12 @@ def parse_args():
         help="Initial learning rate (after the potential warmup period) to use.",
     )
     parser.add_argument("--weight_decay", type=float, default=0.02, help="Weight decay to use.")
+    parser.add_argument(
+        "--gamma",
+        type=float,
+        default=None,
+        help="Target update-noise level gamma for AdaS (defaults to 1.5 for mrpc and stsb, 2.0 for other tasks).",
+    )
     parser.add_argument("--num_train_epochs", type=int, default=3, help="Total number of training epochs to perform.")
     parser.add_argument(
         "--max_train_steps",
@@ -480,7 +492,10 @@ def main():
         },
     ]
     
-    optimizer = AdaS(optimizer_grouped_parameters, lr=args.learning_rate)
+    if args.gamma is None:
+        args.gamma = task_to_default_gamma.get(args.task_name, DEFAULT_GAMMA)
+
+    optimizer = AdaS(optimizer_grouped_parameters, lr=args.learning_rate, gamma=args.gamma)
 
     # Scheduler and math around the number of training steps.
     overrode_max_train_steps = False
@@ -542,6 +557,7 @@ def main():
     logger.info(f"  Total train batch size (w. parallel, distributed & accumulation) = {total_batch_size}")
     logger.info(f"  Gradient Accumulation steps = {args.gradient_accumulation_steps}")
     logger.info(f"  Total optimization steps = {args.max_train_steps}")
+    logger.info(f"  AdaS gamma = {args.gamma}")
     # Only show the progress bar once on each machine.
     progress_bar = tqdm(range(args.max_train_steps), disable=not accelerator.is_local_main_process)
     completed_steps = 0
