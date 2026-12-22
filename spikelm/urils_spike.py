@@ -36,11 +36,12 @@ class ElasticSpike(torch.autograd.Function):
             Qn = -2 ** (num_bits - 1)
             Qp = 2 ** (num_bits - 1) - 1
 
-        eps = torch.tensor(0.00001).float().to(alpha.device)
-        if alpha.item() == 1.0 and (not alpha.initialized):
-            alpha.initialize_wrapper(input, num_bits, symmetric=True, init_method='default')
-        alpha = torch.where(alpha > eps, alpha, eps)
-        assert alpha > 0, 'alpha = {:.6f} becomes non-positive'.format(alpha)
+        if not getattr(alpha, "initialized", False):
+            if alpha.item() == 1.0 and hasattr(alpha, "initialize_wrapper"):
+                alpha.initialize_wrapper(input, num_bits, symmetric=True, init_method='default')
+            else:
+                alpha.initialized = True
+        alpha = alpha.clamp(min=1e-5)
 
         grad_scale = 1.0 / math.sqrt(input.numel()) if not Qp else 1.0 / math.sqrt(input.numel() * Qp)
         ctx.save_for_backward(input, alpha)
@@ -160,10 +161,8 @@ class SpikeLinear(nn.Linear):
 
         weight = self.weight * self.mask
 
-        mem = torch.zeros_like(input[0]).cuda()
-        # spike = torch.zeros_like(input[0]).cuda()
-        output = torch.zeros_like(input).cuda()
-        mem_old = 0
+        output = torch.empty_like(input)
+        mem_old = None
         for i in range(self.T):
             if i == 0:
                 mem = input[0]
@@ -171,11 +170,9 @@ class SpikeLinear(nn.Linear):
                 mem = mem_old * 0.25 * (self.act_clip_val[i-1].detach() - output[i-1].detach()) + input[i]
 
             output[i] = self.act_quantizer.apply(mem, self.act_clip_val[i], self.input_bits, True)
-            mem_old = mem.clone()
-            
-        self.firing_rate = ((output != 0).float().sum().item()/output.numel() + self.cnt * self.firing_rate)/(self.cnt + 1)
-        self.cnt += 1
-        
+            if i < self.T - 1:
+                mem_old = mem
+
         out = nn.functional.linear(output, weight)
         if not self.bias is None:
             # print(self.mask.shape, self.weight.shape, self.bias.shape)
